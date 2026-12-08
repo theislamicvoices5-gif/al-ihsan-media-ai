@@ -22,50 +22,66 @@ export default {
     }
 
     if (request.method === "POST") {
-      const update = await request.json();
+      let update;
+
+      try {
+        update = await request.json();
+      } catch {
+        return new Response("Invalid request", { status: 400 });
+      }
+
       const message = update.message;
 
       if (!message?.text) return new Response("OK");
 
       const chatId = message.chat.id;
       const text = message.text.trim();
+      const command = text.split(/\s+/)[0].split("@")[0].toLowerCase();
 
-      if (text === "/start") {
+      if (command === "/start") {
         await sendTelegram(env, chatId,
           "আসসালামু আলাইকুম! Al-Ihsan Media AI চালু হয়েছে।\n\n/auth - YouTube সংযোগ\n/status - চ্যানেলের অবস্থা\n\nসাধারণ প্রশ্নও করতে পারেন।"
         );
         return new Response("OK");
       }
 
-      if (text === "/auth") {
-        const state = crypto.randomUUID();
+      if (command === "/auth") {
+        try {
+          const state = crypto.randomUUID();
 
-        await env.YOUTUBE_KV.put(
-          "oauth_state_" + state,
-          String(chatId),
-          { expirationTtl: 600 }
-        );
+          await env.YOUTUBE_KV.put(
+            "oauth_state_" + state,
+            String(chatId),
+            { expirationTtl: 600 }
+          );
 
-        const googleUrl = new URL(
-          "https://accounts.google.com/o/oauth2/v2/auth"
-        );
+          const googleUrl = new URL(
+            "https://accounts.google.com/o/oauth2/v2/auth"
+          );
 
-        googleUrl.searchParams.set("client_id", env.YOUTUBE_CLIENT_ID);
-        googleUrl.searchParams.set("redirect_uri", REDIRECT_URI);
-        googleUrl.searchParams.set("response_type", "code");
-        googleUrl.searchParams.set("scope", GOOGLE_SCOPES);
-        googleUrl.searchParams.set("access_type", "offline");
-        googleUrl.searchParams.set("prompt", "consent");
-        googleUrl.searchParams.set("state", state);
+          googleUrl.searchParams.set("client_id", env.YOUTUBE_CLIENT_ID);
+          googleUrl.searchParams.set("redirect_uri", REDIRECT_URI);
+          googleUrl.searchParams.set("response_type", "code");
+          googleUrl.searchParams.set("scope", GOOGLE_SCOPES);
+          googleUrl.searchParams.set("access_type", "offline");
+          googleUrl.searchParams.set("prompt", "consent");
+          googleUrl.searchParams.set("state", state);
 
-        await sendTelegram(env, chatId,
-          "YouTube সংযোগ করতে নিচের লিংকে চাপ দিন:\n\n" +
-          googleUrl.toString()
-        );
+          await sendTelegram(env, chatId,
+            "YouTube সংযোগ করতে নিচের লিংকে চাপ দিন:\n\n" +
+            googleUrl.toString()
+          );
+        } catch (error) {
+          console.error("Auth error:", error);
+          await sendTelegram(env, chatId,
+            "YouTube সংযোগের লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।"
+          );
+        }
+
         return new Response("OK");
       }
 
-      if (text === "/status") {
+      if (command === "/status") {
         try {
           const accessToken = await getAccessToken(env);
 
@@ -97,6 +113,7 @@ export default {
             "YouTube সংযোগ যাচাই করা যায়নি: " + error.message
           );
         }
+
         return new Response("OK");
       }
 
