@@ -1,0 +1,12 @@
+
+{
+  "name": "al-ihsan-media-ai",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "kv_namespaces": [
+    {
+      "binding": "YOUTUBE_KV",
+      "id": "a3b8e91a681941f7ab6231b899796de4"
+    }
+  ]
+}
